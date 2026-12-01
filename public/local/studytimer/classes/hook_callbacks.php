@@ -42,6 +42,11 @@ class hook_callbacks {
             return false;
         }
 
+        // Guard against calls before plugin upgrade registers this capability in the DB.
+        if (!get_capability_info('local/studytimer:use')) {
+            return false;
+        }
+
         $syscontext = \context_system::instance();
         $context = (!empty($PAGE) && $PAGE->context instanceof \context) ? $PAGE->context : $syscontext;
 
@@ -64,12 +69,12 @@ class hook_callbacks {
     public static function before_footer_html_generation(before_footer_html_generation $hook): void {
         global $PAGE, $USER;
 
-        if (!self::can_use()) {
+        // Skip embedded/popup/redirect/maintenance layouts before capability checks.
+        if (in_array($PAGE->pagelayout, ['embedded', 'maintenance', 'print', 'redirect'], true)) {
             return;
         }
 
-        // Skip embedded/popup layouts where a floating widget would obstruct minimal frames.
-        if (in_array($PAGE->pagelayout, ['embedded', 'maintenance', 'print', 'redirect'], true)) {
+        if (!self::can_use()) {
             return;
         }
 

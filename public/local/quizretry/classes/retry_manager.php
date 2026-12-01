@@ -163,7 +163,7 @@ class retry_manager {
      * @return bool
      */
     public static function can_use(\context $context): bool {
-        if (!has_capability('local/quizretry:use', $context)) {
+        if (!get_capability_info('local/quizretry:use') || !has_capability('local/quizretry:use', $context)) {
             return false;
         }
         if (class_exists(\local_studymode\manager::class) && !\local_studymode\manager::is_active(null, $context)) {

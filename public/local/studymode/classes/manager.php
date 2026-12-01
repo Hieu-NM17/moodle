@@ -252,7 +252,7 @@ class manager {
             return false;
         }
 
-        if (self::get_role_id() === null) {
+        if (self::get_role_id() === null || !get_capability_info('local/studymode:toggle')) {
             return false;
         }
 
