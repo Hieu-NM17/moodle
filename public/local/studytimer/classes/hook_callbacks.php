@@ -28,6 +28,35 @@ use moodle_url;
  */
 class hook_callbacks {
     /**
+     * Determine whether the current user can access the Study Timer in the current page context.
+     *
+     * Requires the local/studytimer:use capability AND active Study Mode (when local_studymode is installed),
+     * so even Site Administrators only see the timer while in Study Mode.
+     *
+     * @return bool
+     */
+    public static function can_use(): bool {
+        global $PAGE;
+
+        if (during_initial_install() || !isloggedin() || isguestuser()) {
+            return false;
+        }
+
+        $syscontext = \context_system::instance();
+        $context = (!empty($PAGE) && $PAGE->context instanceof \context) ? $PAGE->context : $syscontext;
+
+        if (!has_capability('local/studytimer:use', $context)) {
+            return false;
+        }
+
+        if (class_exists(\local_studymode\manager::class) && !\local_studymode\manager::is_active(null, $context)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Inject the floating Pomodoro popup and load its script before footer generation.
      *
      * @param before_footer_html_generation $hook
@@ -35,7 +64,7 @@ class hook_callbacks {
     public static function before_footer_html_generation(before_footer_html_generation $hook): void {
         global $PAGE, $USER;
 
-        if (during_initial_install() || !isloggedin() || isguestuser()) {
+        if (!self::can_use()) {
             return;
         }
 
