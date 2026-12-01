@@ -143,7 +143,13 @@ class manager {
 
         foreach ($caps as $cap) {
             if ($DB->record_exists('capabilities', ['name' => $cap])) {
-                assign_capability($cap, CAP_ALLOW, $roleid, $syscontext->id, true);
+                if (!$DB->record_exists('role_capabilities', [
+                    'roleid' => $roleid,
+                    'capability' => $cap,
+                    'contextid' => $syscontext->id,
+                ])) {
+                    assign_capability($cap, CAP_ALLOW, $roleid, $syscontext->id, true);
+                }
             }
         }
     }
@@ -273,6 +279,7 @@ class manager {
         $syscontext = context_system::instance();
 
         if ($enable) {
+            self::sync_study_capabilities($roleid);
             role_assign($roleid, $userid, $syscontext->id, self::COMPONENT);
         } else {
             role_unassign($roleid, $userid, $syscontext->id, self::COMPONENT);

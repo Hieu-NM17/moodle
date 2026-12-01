@@ -17,31 +17,40 @@
 {{!
     @template local_studymode/navbar_toggle
 
-    Navbar pill button / status indicator to toggle Study Mode on or off.
+    Navbar switch using standard Boost / Bootstrap 5 classes to toggle Study Mode on or off.
 }}
-<div class="popover-region local-studymode-nav-item d-flex align-items-center">
+<div class="d-flex align-items-center me-2" title="{{title}}">
     {{#interactive}}
-        <form method="post" action="{{actionurl}}" class="local-studymode-nav-form m-0">
+        <form method="post" action="{{actionurl}}" class="d-flex align-items-center m-0">
             <input type="hidden" name="sesskey" value="{{sesskey}}">
             <input type="hidden" name="returnurl" value="{{returnurl}}">
-            <button type="submit"
-                    class="local-studymode-nav-btn{{#isactive}} is-active{{/isactive}}"
-                    title="{{title}}"
-                    aria-label="{{title}}"
-                    aria-pressed="{{#isactive}}true{{/isactive}}{{^isactive}}false{{/isactive}}">
-                <span class="local-studymode-nav-dot" aria-hidden="true"></span>
-                <i class="icon fa fa-graduation-cap fa-fw m-0" aria-hidden="true"></i>
-                <span class="local-studymode-nav-label d-none d-sm-inline">{{label}}</span>
-            </button>
+            <div class="form-check form-switch m-0 d-flex align-items-center">
+                <input class="form-check-input mt-0"
+                       type="checkbox"
+                       role="switch"
+                       id="local-studymode-switch"
+                       {{#isactive}}checked{{/isactive}}
+                       aria-label="{{title}}"
+                       onchange="this.form.submit()">
+                <label class="form-check-label ms-1 text-nowrap d-none d-sm-inline"
+                       for="local-studymode-switch">{{label}}</label>
+            </div>
+            <noscript>
+                <button type="submit" class="btn btn-sm btn-secondary ms-1">{{label}}</button>
+            </noscript>
         </form>
     {{/interactive}}
     {{^interactive}}
-        <span class="local-studymode-nav-btn is-active is-readonly"
-              title="{{title}}"
-              aria-label="{{title}}">
-            <span class="local-studymode-nav-dot" aria-hidden="true"></span>
-            <i class="icon fa fa-graduation-cap fa-fw m-0" aria-hidden="true"></i>
-            <span class="local-studymode-nav-label d-none d-sm-inline">{{label}}</span>
-        </span>
+        <div class="form-check form-switch m-0 d-flex align-items-center">
+            <input class="form-check-input mt-0"
+                   type="checkbox"
+                   role="switch"
+                   id="local-studymode-switch"
+                   checked
+                   disabled
+                   aria-label="{{title}}">
+            <label class="form-check-label ms-1 text-nowrap d-none d-sm-inline"
+                   for="local-studymode-switch">{{label}}</label>
+        </div>
     {{/interactive}}
 </div>

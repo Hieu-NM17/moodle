@@ -52,13 +52,12 @@ function local_studymode_render_navbar_output(\renderer_base $output): string {
         ? $PAGE->url->out(false)
         : (new \moodle_url('/my/'))->out(false);
 
+    $label = get_string('navbarinactive', 'local_studymode');
     if ($isactive) {
-        $label = get_string('navbaractive', 'local_studymode');
         $title = $interactive
             ? get_string('navbartoggleoff', 'local_studymode')
             : get_string('navbaractiveexternal', 'local_studymode');
     } else {
-        $label = get_string('navbarinactive', 'local_studymode');
         $title = get_string('navbartoggleon', 'local_studymode');
     }
 
