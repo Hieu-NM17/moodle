@@ -115,7 +115,7 @@ class manager {
             $fromroles = get_archetype_roles($archetype);
             foreach ($fromroles as $fromrole) {
                 if (!$DB->record_exists('role_allow_switch', ['roleid' => $fromrole->id, 'allowswitch' => $roleid])) {
-                    allow_switch($fromrole->id, $roleid);
+                    core_role_set_switch_allowed($fromrole->id, $roleid);
                 }
             }
         }
