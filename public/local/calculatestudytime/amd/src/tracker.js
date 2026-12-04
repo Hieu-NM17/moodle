@@ -45,6 +45,14 @@ const updateKpiCards = (stats) => {
             valueEl.textContent = formatted;
         }
     });
+    const colonEl = document.getElementById('local-cst-total-colon');
+    if (colonEl && stats.totalallcolon) {
+        colonEl.textContent = stats.totalallcolon;
+    }
+    const hmEl = document.getElementById('local-cst-total-hm');
+    if (hmEl && stats.totalallformatted) {
+        hmEl.textContent = '(' + stats.totalallformatted + ')';
+    }
 };
 
 /**

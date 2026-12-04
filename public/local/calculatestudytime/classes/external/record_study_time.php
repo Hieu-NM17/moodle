@@ -84,6 +84,9 @@ class record_study_time extends external_api {
             'monthformatted' => new external_value(PARAM_TEXT, 'Formatted study time this month'),
             'yearseconds' => new external_value(PARAM_INT, 'Total study seconds this year'),
             'yearformatted' => new external_value(PARAM_TEXT, 'Formatted study time this year'),
+            'totalallseconds' => new external_value(PARAM_INT, 'Total cumulative study seconds'),
+            'totalallformatted' => new external_value(PARAM_TEXT, 'Formatted cumulative study time'),
+            'totalallcolon' => new external_value(PARAM_TEXT, 'Cumulative study time in HH : MM format'),
         ]);
     }
 }

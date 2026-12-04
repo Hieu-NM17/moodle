@@ -66,6 +66,26 @@ class studytime_manager {
             ]);
         }
 
+        $hour = (int) self::now_dt()->format('G');
+        $hourly = $DB->get_record('local_calculatestudytime_hourly', [
+            'userid' => $userid,
+            'studydate' => $today,
+            'studyhour' => $hour,
+        ]);
+        if ($hourly) {
+            $hourly->duration += $seconds;
+            $hourly->timemodified = $now;
+            $DB->update_record('local_calculatestudytime_hourly', $hourly);
+        } else {
+            $DB->insert_record('local_calculatestudytime_hourly', (object) [
+                'userid' => $userid,
+                'studydate' => $today,
+                'studyhour' => $hour,
+                'duration' => $seconds,
+                'timemodified' => $now,
+            ]);
+        }
+
         return self::get_kpi_stats($userid);
     }
 
@@ -112,11 +132,19 @@ class studytime_manager {
             }
         }
 
+        $totalall = (int) $DB->get_field_sql(
+            'SELECT COALESCE(SUM(duration), 0) FROM {local_calculatestudytime} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
+
         $out = [];
         foreach ($totals as $k => $sec) {
             $out[$k . 'seconds'] = $sec;
             $out[$k . 'formatted'] = self::format_hm($sec, false);
         }
+        $out['totalallseconds'] = $totalall;
+        $out['totalallformatted'] = self::format_hm($totalall, false);
+        $out['totalallcolon'] = sprintf('%02d : %02d', intdiv($totalall, 3600), intdiv($totalall % 3600, 60));
         return $out;
     }
 
@@ -697,6 +725,104 @@ class studytime_manager {
             'subjectname' => $subjectname,
             'days' => $days,
             'points' => $points,
+        ];
+    }
+
+    /**
+     * Get aggregated bar chart data across all courses for 'day', 'week', or 'month'.
+     *
+     * @param int $userid
+     * @param string $period
+     * @return array
+     */
+    public static function get_bar_chart_data(int $userid, string $period = 'week'): array {
+        global $DB;
+
+        $period = in_array($period, ['day', 'week', 'month'], true) ? $period : 'week';
+        $now = self::now_dt()->setTime(0, 0, 0);
+        $bars = [];
+
+        if ($period === 'day') {
+            $today = $now->format('Y-m-d');
+            $rows = $DB->get_records('local_calculatestudytime_hourly', [
+                'userid' => $userid,
+                'studydate' => $today,
+            ], '', 'id, studyhour, duration');
+
+            $buckets = [0, 0, 0, 0, 0, 0];
+            foreach ($rows as $r) {
+                $slot = min(5, max(0, intdiv((int) $r->studyhour, 4)));
+                $buckets[$slot] += (int) $r->duration;
+            }
+            $labels = ['00-04h', '04-08h', '08-12h', '12-16h', '16-20h', '20-24h'];
+            foreach ($labels as $idx => $lbl) {
+                $sec = $buckets[$idx];
+                $bars[] = [
+                    'label' => $lbl,
+                    'minutes' => round($sec / 60, 1),
+                    'seconds' => $sec,
+                    'formatted' => $sec > 0 ? self::format_hm($sec, true) : '0m',
+                ];
+            }
+        } else if ($period === 'month') {
+            $daysinmonth = (int) $now->format('t');
+            $start = $now->format('Y-m-01');
+            $end = $now->format(sprintf('Y-m-%02d', $daysinmonth));
+            $sql = "SELECT studydate, SUM(duration) AS total
+                      FROM {local_calculatestudytime}
+                     WHERE userid = :userid AND studydate >= :start AND studydate <= :end
+                  GROUP BY studydate";
+            $rows = $DB->get_records_sql($sql, ['userid' => $userid, 'start' => $start, 'end' => $end]);
+
+            $numweeks = (int) ceil($daysinmonth / 7);
+            $weektotals = array_fill(1, $numweeks, 0);
+            foreach ($rows as $r) {
+                $daynum = (int) substr($r->studydate, 8, 2);
+                $w = min($numweeks, max(1, (int) ceil($daynum / 7)));
+                $weektotals[$w] += (int) $r->total;
+            }
+            for ($w = 1; $w <= $numweeks; $w++) {
+                $sec = $weektotals[$w];
+                $bars[] = [
+                    'label' => get_string('weeknum', 'local_calculatestudytime', $w),
+                    'minutes' => round($sec / 60, 1),
+                    'seconds' => $sec,
+                    'formatted' => $sec > 0 ? self::format_hm($sec, true) : '0m',
+                ];
+            }
+        } else {
+            $dow = (int) $now->format('N');
+            $monday = $now->modify('-' . ($dow - 1) . ' days');
+            $sunday = $monday->modify('+6 days');
+            $sql = "SELECT studydate, SUM(duration) AS total
+                      FROM {local_calculatestudytime}
+                     WHERE userid = :userid AND studydate >= :start AND studydate <= :end
+                  GROUP BY studydate";
+            $rows = $DB->get_records_sql($sql, [
+                'userid' => $userid,
+                'start' => $monday->format('Y-m-d'),
+                'end' => $sunday->format('Y-m-d'),
+            ]);
+            $map = [];
+            foreach ($rows as $r) {
+                $map[$r->studydate] = (int) $r->total;
+            }
+            $daynames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+            for ($i = 0; $i < 7; $i++) {
+                $dstr = $monday->modify("+{$i} days")->format('Y-m-d');
+                $sec = $map[$dstr] ?? 0;
+                $bars[] = [
+                    'label' => $daynames[$i],
+                    'minutes' => round($sec / 60, 1),
+                    'seconds' => $sec,
+                    'formatted' => $sec > 0 ? self::format_hm($sec, true) : '0m',
+                ];
+            }
+        }
+
+        return [
+            'period' => $period,
+            'bars' => $bars,
         ];
     }
 

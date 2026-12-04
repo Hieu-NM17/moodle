@@ -29,7 +29,7 @@ use core\hook\output\before_footer_html_generation;
  */
 class hook_callbacks {
     /**
-     * Load active study time tracker on logged-in pages and render 2x2 Dashboard widget on /my/.
+     * Load active study time tracker on logged-in pages and render Summary & Bar Chart block on /my/.
      *
      * @param before_footer_html_generation $hook
      */
@@ -58,44 +58,20 @@ class hook_callbacks {
 
         $userid = (int) $USER->id;
         $kpi = studytime_manager::get_kpi_stats($userid);
-        $goals = studytime_manager::get_goals($userid);
-        $exam = studytime_manager::get_exam_info($userid);
-        $calendar = studytime_manager::get_streak_calendar($userid);
-        $weekly = studytime_manager::get_weekly_table($userid);
+        $barchart = studytime_manager::get_bar_chart_data($userid, 'week');
 
         $PAGE->requires->js_call_amd('local_calculatestudytime/dashboard', 'init', []);
 
         $context = [
-            'kpicards' => [
-                ['key' => 'today', 'label' => get_string('period_day', 'local_calculatestudytime'), 'value' => $kpi['todayformatted']],
-                ['key' => 'week', 'label' => get_string('period_week', 'local_calculatestudytime'), 'value' => $kpi['weekformatted']],
-                ['key' => 'month', 'label' => get_string('period_month', 'local_calculatestudytime'), 'value' => $kpi['monthformatted']],
-                ['key' => 'year', 'label' => get_string('period_year', 'local_calculatestudytime'), 'value' => $kpi['yearformatted']],
-            ],
-            'goals' => $goals,
-            'exam' => $exam,
-            'calendar' => $calendar,
-            'weekly' => $weekly,
+            'totalallcolon' => $kpi['totalallcolon'],
+            'totalallformatted' => $kpi['totalallformatted'],
+            'barchartjson' => json_encode($barchart),
             'str' => [
-                'goalstitle' => get_string('goalstitle', 'local_calculatestudytime'),
-                'addsubject' => get_string('addsubject', 'local_calculatestudytime'),
-                'examtitle' => get_string('examtitle', 'local_calculatestudytime'),
-                'examdatelabel' => get_string('examdatelabel', 'local_calculatestudytime'),
-                'daysleftlabel' => get_string('daysleftlabel', 'local_calculatestudytime'),
-                'streaktitle' => get_string('streaktitle', 'local_calculatestudytime'),
-                'streaksubtitle' => get_string('streaksubtitle', 'local_calculatestudytime'),
-                'hasstudybadge' => get_string('hasstudybadge', 'local_calculatestudytime'),
-                'weeklytitle' => get_string('weeklytitle', 'local_calculatestudytime'),
-                'col_date' => get_string('col_date', 'local_calculatestudytime'),
-                'col_total' => get_string('col_total', 'local_calculatestudytime'),
-                'row_total' => get_string('row_total', 'local_calculatestudytime'),
-                'chart7days' => get_string('chart7days', 'local_calculatestudytime'),
-                'chart30days' => get_string('chart30days', 'local_calculatestudytime'),
-                'closechart' => get_string('closechart', 'local_calculatestudytime'),
-                'save' => get_string('save', 'local_calculatestudytime'),
-                'cancel' => get_string('cancel', 'local_calculatestudytime'),
-                'subjectnameplaceholder' => get_string('subjectnameplaceholder', 'local_calculatestudytime'),
-                'targetscoreplaceholder' => get_string('targetscoreplaceholder', 'local_calculatestudytime'),
+                'summarytitle' => get_string('summarytitle', 'local_calculatestudytime'),
+                'totalaccumulated' => get_string('totalaccumulated', 'local_calculatestudytime'),
+                'filter_day' => get_string('filter_day', 'local_calculatestudytime'),
+                'filter_week' => get_string('filter_week', 'local_calculatestudytime'),
+                'filter_month' => get_string('filter_month', 'local_calculatestudytime'),
             ],
         ];
 

@@ -115,5 +115,24 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120402, 'local', 'calculatestudytime');
     }
 
+
+    if ($oldversion < 2026120405) {
+        $hourlytable = new xmldb_table('local_calculatestudytime_hourly');
+        $hourlytable->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $hourlytable->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $hourlytable->add_field('studydate', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, null);
+        $hourlytable->add_field('studyhour', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0');
+        $hourlytable->add_field('duration', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $hourlytable->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $hourlytable->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $hourlytable->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $hourlytable->add_index('user_date_hour', XMLDB_INDEX_UNIQUE, ['userid', 'studydate', 'studyhour']);
+        if (!$dbman->table_exists($hourlytable)) {
+            $dbman->create_table($hourlytable);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120405, 'local', 'calculatestudytime');
+    }
+
     return true;
 }

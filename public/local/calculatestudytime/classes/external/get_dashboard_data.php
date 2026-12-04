@@ -45,6 +45,7 @@ class get_dashboard_data extends external_api {
             'courseid' => new external_value(PARAM_INT, 'Course ID for chart (-1 for all)', VALUE_DEFAULT, 0),
             'days' => new external_value(PARAM_INT, 'Chart window in days (7 or 30)', VALUE_DEFAULT, 7),
             'subjectkey' => new external_value(PARAM_ALPHANUMEXT, 'Optional subject key for chart', VALUE_DEFAULT, ''),
+            'period' => new external_value(PARAM_ALPHA, 'Bar chart period (day, week, month)', VALUE_DEFAULT, 'week'),
         ]);
     }
 
@@ -57,7 +58,7 @@ class get_dashboard_data extends external_api {
      * @param int $days
      * @return array
      */
-    public static function execute(int $year = 0, int $month = 0, int $courseid = 0, int $days = 7, string $subjectkey = ''): array {
+    public static function execute(int $year = 0, int $month = 0, int $courseid = 0, int $days = 7, string $subjectkey = '', string $period = 'week'): array {
         global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -66,6 +67,7 @@ class get_dashboard_data extends external_api {
             'courseid' => $courseid,
             'days' => $days,
             'subjectkey' => $subjectkey,
+            'period' => $period,
         ]);
 
         self::validate_context(\context_system::instance());
@@ -86,6 +88,10 @@ class get_dashboard_data extends external_api {
                 (int) $params['courseid'],
                 (int) $params['days'],
                 (string) $params['subjectkey']
+            ),
+            'barchart' => studytime_manager::get_bar_chart_data(
+                (int) $USER->id,
+                (string) $params['period']
             ),
         ];
     }
@@ -132,6 +138,15 @@ class get_dashboard_data extends external_api {
                 'points' => new external_multiple_structure(new external_single_structure([
                     'label' => new external_value(PARAM_TEXT, 'DD/MM label'),
                     'fulldate' => new external_value(PARAM_TEXT, 'DD/MM/YYYY date'),
+                    'minutes' => new external_value(PARAM_FLOAT, 'Study minutes'),
+                    'seconds' => new external_value(PARAM_INT, 'Study seconds'),
+                    'formatted' => new external_value(PARAM_TEXT, 'Formatted duration'),
+                ])),
+            ]),
+            'barchart' => new external_single_structure([
+                'period' => new external_value(PARAM_ALPHA, 'Active period filter'),
+                'bars' => new external_multiple_structure(new external_single_structure([
+                    'label' => new external_value(PARAM_TEXT, 'Bar label'),
                     'minutes' => new external_value(PARAM_FLOAT, 'Study minutes'),
                     'seconds' => new external_value(PARAM_INT, 'Study seconds'),
                     'formatted' => new external_value(PARAM_TEXT, 'Formatted duration'),

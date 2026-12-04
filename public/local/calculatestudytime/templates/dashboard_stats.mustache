@@ -17,207 +17,33 @@
 {{!
     @template local_calculatestudytime/dashboard_stats
 
-    2x2 Dashboard study time & learning tracker widget.
+    Study Time Summary & Bar Chart block placed below Timeline on Dashboard (/my/).
 }}
-<section id="local-calculatestudytime-dashboard" class="local-cst-wrapper mb-4 mt-3" aria-label="{{str.weeklytitle}}">
-    {{! Top KPI summary bar (4 compact cards) }}
-    <div class="local-cst-kpi-row mb-3">
-        {{#kpicards}}
-        <div class="local-cst-kpi-card" data-studytime-key="{{key}}">
-            <span class="local-cst-kpi-label">{{label}}</span>
-            <span class="local-cst-kpi-value">{{value}}</span>
-        </div>
-        {{/kpicards}}
-    </div>
-
-    {{! Main 2x2 Grid }}
-    <div class="local-cst-grid-2x2">
-        {{! Card 1 (Top-Left): Your Goals }}
-        <div class="local-cst-card" id="local-cst-goals-card">
-            <div class="local-cst-card-header">
-                <div class="local-cst-card-title">
-                    <span class="local-cst-icon" aria-hidden="true">🎯</span>
-                    <span>{{str.goalstitle}}</span>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary local-cst-add-goal-btn">
-                    {{str.addsubject}}
-                </button>
+<section id="local-calculatestudytime-dashboard" class="local-cst-wrapper mb-4 mt-3" aria-label="{{str.summarytitle}}">
+    <div class="local-cst-card" id="local-cst-summary-card" data-barchart="{{barchartjson}}">
+        <div class="local-cst-card-header">
+            <div class="local-cst-card-title">
+                <span class="local-cst-icon" aria-hidden="true">📊</span>
+                <span>{{str.summarytitle}}</span>
             </div>
-            <div class="local-cst-goals-list" id="local-cst-goals-list">
-                {{#goals}}
-                <div class="local-cst-goal-item {{#isoverall}}is-overall{{/isoverall}}"
-                     data-subjectkey="{{subjectkey}}"
-                     data-subjectname="{{subjectname}}"
-                     data-rawscore="{{rawscore}}"
-                     data-courseid="{{courseid}}">
-                    <div class="local-cst-goal-name" title="{{subjectname}}">{{subjectname}}</div>
-                    <div class="local-cst-goal-bottom">
-                        <span class="local-cst-goal-score">{{targetscore}}</span>
-                        <div class="local-cst-goal-actions">
-                            <button type="button" class="local-cst-pencil-btn local-cst-edit-goal-btn" title="Chỉnh sửa">
-                                <span aria-hidden="true">✎</span>
-                            </button>
-                            {{#iscustom}}
-                            <button type="button" class="local-cst-pencil-btn local-cst-delete-goal-btn" title="Xóa">
-                                <span aria-hidden="true">×</span>
-                            </button>
-                            {{/iscustom}}
-                        </div>
-                    </div>
-                </div>
-                {{/goals}}
-            </div>
-            <div class="local-cst-inline-form d-none" id="local-cst-goal-form">
-                <input type="hidden" id="local-cst-goal-key" value="">
-                <input type="hidden" id="local-cst-goal-courseid" value="0">
-                <input type="text" class="form-control form-control-sm local-cst-input-name" id="local-cst-goal-name"
-                       placeholder="{{str.subjectnameplaceholder}}">
-                <input type="text" class="form-control form-control-sm local-cst-input-score" id="local-cst-goal-score"
-                       placeholder="{{str.targetscoreplaceholder}}">
-                <button type="button" class="btn btn-sm btn-primary" id="local-cst-goal-save">{{str.save}}</button>
-                <button type="button" class="btn btn-sm btn-light" id="local-cst-goal-cancel">{{str.cancel}}</button>
+            <div class="local-cst-period-tabs" role="tablist" aria-label="{{str.summarytitle}}">
+                <button type="button" class="local-cst-period-btn" data-period="day">{{str.filter_day}}</button>
+                <button type="button" class="local-cst-period-btn active" data-period="week">{{str.filter_week}}</button>
+                <button type="button" class="local-cst-period-btn" data-period="month">{{str.filter_month}}</button>
             </div>
         </div>
 
-        {{! Card 2 (Top-Right): Exam Schedule & Countdown }}
-        <div class="local-cst-card" id="local-cst-exam-card">
-            <div class="local-cst-card-header">
-                <div class="local-cst-card-title">
-                    <span class="local-cst-icon" aria-hidden="true">📅</span>
-                    <span>{{str.examtitle}}</span>
-                </div>
-            </div>
-            <div class="local-cst-exam-grid">
-                <div class="local-cst-exam-box">
-                    <div class="local-cst-exam-label">{{str.examdatelabel}}</div>
-                    <div class="local-cst-exam-bottom">
-                        <span class="local-cst-exam-value" id="local-cst-exam-date-display">{{exam.formatteddate}}</span>
-                        <button type="button" class="local-cst-pencil-btn" id="local-cst-exam-edit-btn" title="Edit">
-                            <span aria-hidden="true">✎</span>
-                        </button>
-                    </div>
-                    <div class="local-cst-exam-editor d-none mt-2" id="local-cst-exam-editor">
-                        <input type="date" class="form-control form-control-sm" id="local-cst-exam-input" value="{{exam.examdate}}">
-                        <button type="button" class="btn btn-sm btn-primary" id="local-cst-exam-save">{{str.save}}</button>
-                        <button type="button" class="btn btn-sm btn-light" id="local-cst-exam-cancel">{{str.cancel}}</button>
-                    </div>
-                </div>
-                <div class="local-cst-exam-box">
-                    <div class="local-cst-exam-label">{{str.daysleftlabel}}</div>
-                    <div class="local-cst-exam-bottom">
-                        <span class="local-cst-exam-days" id="local-cst-exam-days-display">{{exam.daysleftlabel}}</span>
-                    </div>
-                </div>
+        <div class="local-cst-summary-banner">
+            <div class="local-cst-summary-label">{{str.totalaccumulated}}</div>
+            <div class="local-cst-summary-value">
+                <span id="local-cst-total-colon">{{totalallcolon}}</span>
+                <span class="local-cst-summary-sub" id="local-cst-total-hm">({{totalallformatted}})</span>
             </div>
         </div>
 
-        {{! Card 3 (Bottom-Left): Study Streak Calendar }}
-        <div class="local-cst-card" id="local-cst-streak-card"
-             data-year="{{calendar.year}}" data-month="{{calendar.month}}">
-            <div class="local-cst-card-header">
-                <div>
-                    <div class="local-cst-card-title">{{str.streaktitle}}</div>
-                    <div class="local-cst-card-subtitle">{{str.streaksubtitle}}</div>
-                </div>
-                <div class="local-cst-streak-badges">
-                    <span class="local-cst-streak-pill" id="local-cst-streak-pill">{{calendar.streaklabel}}</span>
-                    <span class="local-cst-legend-dot">
-                        <span class="local-cst-dot-green"></span> {{str.hasstudybadge}}
-                    </span>
-                </div>
-            </div>
-            <div class="local-cst-calendar-wrap" id="local-cst-calendar-body">
-                {{#calendar.weeks}}
-                <div class="local-cst-cal-row">
-                    <div class="local-cst-cal-week">{{weeklabel}}</div>
-                    <div class="local-cst-cal-days">
-                        {{#cells}}
-                        <button type="button"
-                                class="local-cst-cal-cell {{#empty}}is-empty{{/empty}} {{#hasstudy}}is-studied{{/hasstudy}} {{#istoday}}is-today{{/istoday}}"
-                                {{#empty}}disabled{{/empty}}
-                                data-date="{{date}}"
-                                data-displaydate="{{displaydate}}"
-                                data-formatted="{{formatted}}">
-                            {{day}}
-                        </button>
-                        {{/cells}}
-                    </div>
-                </div>
-                {{/calendar.weeks}}
-                <div class="local-cst-cal-footer">
-                    <div class="local-cst-month-nav">
-                        <button type="button" class="local-cst-nav-btn" id="local-cst-prev-month"
-                                data-year="{{calendar.prevyear}}" data-month="{{calendar.prevmonth}}" aria-label="Previous month">‹</button>
-                        <span class="local-cst-month-label" id="local-cst-month-label">{{calendar.monthlabel}}</span>
-                        <button type="button" class="local-cst-nav-btn" id="local-cst-next-month"
-                                data-year="{{calendar.nextyear}}" data-month="{{calendar.nextmonth}}" aria-label="Next month">›</button>
-                    </div>
-                    <div class="local-cst-cal-weekdays">
-                        <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
-                    </div>
-                </div>
-            </div>
-            <div class="local-cst-day-detail d-none" id="local-cst-day-detail"></div>
-        </div>
-
-        {{! Card 4 (Bottom-Right): Weekly Study Time Table + Interactive Line Chart }}
-        <div class="local-cst-card" id="local-cst-weekly-card">
-            <div class="local-cst-card-header">
-                <div class="local-cst-card-title">{{str.weeklytitle}}</div>
-            </div>
-            <div class="local-cst-table-scroll">
-                <table class="local-cst-table" id="local-cst-weekly-table">
-                    <thead>
-                        <tr>
-                            <th>{{str.col_date}}</th>
-                            {{#weekly.columns}}
-                            <th data-subjectkey="{{subjectkey}}">
-                                <button type="button" class="local-cst-col-btn"
-                                        data-courseid="{{courseid}}" data-subjectkey="{{subjectkey}}" data-subjectname="{{name}}"
-                                        title="Xem biểu đồ xu hướng">
-                                    {{name}} <span class="local-cst-chart-mini" aria-hidden="true">📈</span>
-                                </button>
-                            </th>
-                            {{/weekly.columns}}
-
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{#weekly.rows}}
-                        <tr>
-                            <td class="local-cst-td-date">{{displaydate}}</td>
-                            {{#cells}}
-                            <td data-subjectkey="{{subjectkey}}">{{value}}</td>
-                            {{/cells}}
-
-                        </tr>
-                        {{/weekly.rows}}
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <th>{{str.row_total}}</th>
-                            {{#weekly.totalcells}}
-                            <th data-subjectkey="{{subjectkey}}">{{value}}</th>
-                            {{/weekly.totalcells}}
-
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-
-            {{! Collapsible Line Chart Panel }}
-            <div class="local-cst-chart-panel d-none" id="local-cst-chart-panel">
-                <div class="local-cst-chart-header">
-                    <div class="local-cst-chart-title" id="local-cst-chart-title"></div>
-                    <div class="local-cst-chart-controls">
-                        <button type="button" class="btn btn-sm btn-outline-primary active" data-days="7">{{str.chart7days}}</button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-days="30">{{str.chart30days}}</button>
-                        <button type="button" class="btn btn-sm btn-light" id="local-cst-chart-close" title="{{str.closechart}}">✕</button>
-                    </div>
-                </div>
-                <div class="local-cst-chart-body" id="local-cst-chart-body"></div>
-                <div class="local-cst-chart-tooltip d-none" id="local-cst-chart-tooltip"></div>
-            </div>
+        <div class="local-cst-barchart-wrap">
+            <div class="local-cst-barchart-body" id="local-cst-barchart-body"></div>
+            <div class="local-cst-chart-tooltip d-none" id="local-cst-barchart-tooltip"></div>
         </div>
     </div>
 </section>
