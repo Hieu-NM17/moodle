@@ -35,16 +35,22 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
 
     $dbman = $DB->get_manager();
 
-    if ($oldversion < 2026120401) {
+    if ($oldversion < 2026120402) {
         $table = new xmldb_table('local_calculatestudytime');
 
-        // Drop old unique index before altering fields.
-        $oldindex = new xmldb_index('user_studydate', XMLDB_INDEX_UNIQUE, ['userid', 'studydate']);
-        if ($dbman->index_exists($table, $oldindex)) {
-            $dbman->drop_index($table, $oldindex);
+        // Drop all indexes that may reference studydate before altering the column.
+        $indexesToDrop = [
+            new xmldb_index('user_studydate', XMLDB_INDEX_UNIQUE, ['userid', 'studydate']),
+            new xmldb_index('user_course_date', XMLDB_INDEX_UNIQUE, ['userid', 'courseid', 'studydate']),
+            new xmldb_index('user_date', XMLDB_INDEX_NOTUNIQUE, ['userid', 'studydate']),
+        ];
+        foreach ($indexesToDrop as $idx) {
+            if ($dbman->index_exists($table, $idx)) {
+                $dbman->drop_index($table, $idx);
+            }
         }
 
-        // Add courseid column.
+        // Add courseid column if missing.
         $courseidfield = new xmldb_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'userid');
         if (!$dbman->field_exists($table, $courseidfield)) {
             $dbman->add_field($table, $courseidfield);
@@ -63,7 +69,7 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
             }
         }
 
-        // Add new indexes.
+        // Re-create indexes on studydate.
         $newindex = new xmldb_index('user_course_date', XMLDB_INDEX_UNIQUE, ['userid', 'courseid', 'studydate']);
         if (!$dbman->index_exists($table, $newindex)) {
             $dbman->add_index($table, $newindex);
@@ -101,13 +107,12 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
         $examtable->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $examtable->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $examtable->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
-        $examtable->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
-        $examtable->add_index('userid_uq', XMLDB_INDEX_UNIQUE, ['userid']);
+        $examtable->add_key('userid', XMLDB_KEY_FOREIGN_UNIQUE, ['userid'], 'user', ['id']);
         if (!$dbman->table_exists($examtable)) {
             $dbman->create_table($examtable);
         }
 
-        upgrade_plugin_savepoint(true, 2026120401, 'local', 'calculatestudytime');
+        upgrade_plugin_savepoint(true, 2026120402, 'local', 'calculatestudytime');
     }
 
     return true;

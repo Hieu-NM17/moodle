@@ -44,6 +44,7 @@ class get_dashboard_data extends external_api {
             'month' => new external_value(PARAM_INT, 'Calendar month (1-12)', VALUE_DEFAULT, 0),
             'courseid' => new external_value(PARAM_INT, 'Course ID for chart (-1 for all)', VALUE_DEFAULT, 0),
             'days' => new external_value(PARAM_INT, 'Chart window in days (7 or 30)', VALUE_DEFAULT, 7),
+            'subjectkey' => new external_value(PARAM_ALPHANUMEXT, 'Optional subject key for chart', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -56,7 +57,7 @@ class get_dashboard_data extends external_api {
      * @param int $days
      * @return array
      */
-    public static function execute(int $year = 0, int $month = 0, int $courseid = 0, int $days = 7): array {
+    public static function execute(int $year = 0, int $month = 0, int $courseid = 0, int $days = 7, string $subjectkey = ''): array {
         global $USER;
 
         $params = self::validate_parameters(self::execute_parameters(), [
@@ -64,6 +65,7 @@ class get_dashboard_data extends external_api {
             'month' => $month,
             'courseid' => $courseid,
             'days' => $days,
+            'subjectkey' => $subjectkey,
         ]);
 
         self::validate_context(\context_system::instance());
@@ -82,7 +84,8 @@ class get_dashboard_data extends external_api {
             'chart' => studytime_manager::get_chart_series(
                 (int) $USER->id,
                 (int) $params['courseid'],
-                (int) $params['days']
+                (int) $params['days'],
+                (string) $params['subjectkey']
             ),
         ];
     }

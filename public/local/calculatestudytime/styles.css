@@ -368,17 +368,29 @@
 }
 
 /* Card 4: Weekly Table & Line Chart */
+.local-cst-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    position: relative;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 10px;
+}
+
 .local-cst-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.8125rem;
 }
 
 .local-cst-table th,
 .local-cst-table td {
-    padding: 8px 6px;
+    padding: 9px 12px;
     text-align: center;
     border-bottom: 1px solid #f1f5f9;
+    white-space: nowrap;
+    min-width: 115px;
+    background: #ffffff;
 }
 
 .local-cst-table thead th {
@@ -395,11 +407,27 @@
     border-top-right-radius: 8px;
 }
 
+/* Sticky Left Column (Date) */
+.local-cst-table th:first-child,
+.local-cst-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    min-width: 105px;
+    box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.1);
+}
+
+.local-cst-table thead th:first-child {
+    z-index: 3;
+    background: #f1f3f5;
+}
+
 .local-cst-table tfoot th {
     border-top: 1.5px solid #cbd5e1;
     border-bottom: none;
     font-weight: 700;
     color: #0f172a;
+    background: #ffffff;
 }
 
 .local-cst-td-date {
@@ -418,13 +446,24 @@
     font-weight: 700;
     color: #1e293b;
     cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .local-cst-col-btn:hover {
-    background: rgba(15, 108, 191, 0.1);
+    background: rgba(15, 108, 191, 0.12);
     color: #0f6cbf;
+}
+
+.local-cst-col-btn.is-active {
+    background: #0f6cbf;
+    color: #ffffff;
+}
+
+.local-cst-col-btn.is-active .local-cst-chart-mini {
+    opacity: 1;
 }
 
 .local-cst-chart-mini {
@@ -474,4 +513,29 @@
     pointer-events: none;
     white-space: nowrap;
     z-index: 10;
+}
+
+.local-cst-kpi-label,
+.local-cst-kpi-value {
+    white-space: nowrap;
+}
+
+.local-cst-goal-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.local-cst-delete-goal-btn:hover {
+    color: #dc2626;
+    background: rgba(220, 38, 38, 0.08);
+}
+
+.local-cst-exam-editor {
+    flex-wrap: wrap;
+}
+
+.local-cst-cal-cell.is-selected {
+    outline: 2px solid #0f6cbf;
+    outline-offset: 1px;
 }

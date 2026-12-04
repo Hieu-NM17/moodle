@@ -53,9 +53,16 @@
                     <div class="local-cst-goal-name" title="{{subjectname}}">{{subjectname}}</div>
                     <div class="local-cst-goal-bottom">
                         <span class="local-cst-goal-score">{{targetscore}}</span>
-                        <button type="button" class="local-cst-pencil-btn local-cst-edit-goal-btn" title="Edit">
-                            <span aria-hidden="true">✎</span>
-                        </button>
+                        <div class="local-cst-goal-actions">
+                            <button type="button" class="local-cst-pencil-btn local-cst-edit-goal-btn" title="Chỉnh sửa">
+                                <span aria-hidden="true">✎</span>
+                            </button>
+                            {{#iscustom}}
+                            <button type="button" class="local-cst-pencil-btn local-cst-delete-goal-btn" title="Xóa">
+                                <span aria-hidden="true">×</span>
+                            </button>
+                            {{/iscustom}}
+                        </div>
                     </div>
                 </div>
                 {{/goals}}
@@ -158,27 +165,21 @@
             <div class="local-cst-card-header">
                 <div class="local-cst-card-title">{{str.weeklytitle}}</div>
             </div>
-            <div class="table-responsive">
-                <table class="local-cst-table">
+            <div class="local-cst-table-scroll">
+                <table class="local-cst-table" id="local-cst-weekly-table">
                     <thead>
                         <tr>
                             <th>{{str.col_date}}</th>
                             {{#weekly.columns}}
-                            <th>
+                            <th data-subjectkey="{{subjectkey}}">
                                 <button type="button" class="local-cst-col-btn"
-                                        data-courseid="{{courseid}}" data-subjectname="{{name}}"
+                                        data-courseid="{{courseid}}" data-subjectkey="{{subjectkey}}" data-subjectname="{{name}}"
                                         title="Xem biểu đồ xu hướng">
                                     {{name}} <span class="local-cst-chart-mini" aria-hidden="true">📈</span>
                                 </button>
                             </th>
                             {{/weekly.columns}}
-                            <th>
-                                <button type="button" class="local-cst-col-btn"
-                                        data-courseid="-1" data-subjectname="{{str.col_total}}"
-                                        title="Xem biểu đồ tổng thời gian">
-                                    {{str.col_total}} <span class="local-cst-chart-mini" aria-hidden="true">📈</span>
-                                </button>
-                            </th>
+
                         </tr>
                     </thead>
                     <tbody>
@@ -186,9 +187,9 @@
                         <tr>
                             <td class="local-cst-td-date">{{displaydate}}</td>
                             {{#cells}}
-                            <td>{{value}}</td>
+                            <td data-subjectkey="{{subjectkey}}">{{value}}</td>
                             {{/cells}}
-                            <td class="local-cst-td-total">{{rowtotal}}</td>
+
                         </tr>
                         {{/weekly.rows}}
                     </tbody>
@@ -196,9 +197,9 @@
                         <tr>
                             <th>{{str.row_total}}</th>
                             {{#weekly.totalcells}}
-                            <th>{{value}}</th>
+                            <th data-subjectkey="{{subjectkey}}">{{value}}</th>
                             {{/weekly.totalcells}}
-                            <th>{{weekly.grandtotal}}</th>
+
                         </tr>
                     </tfoot>
                 </table>

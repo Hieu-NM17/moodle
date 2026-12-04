@@ -80,7 +80,8 @@ class studytime_manager {
 
         $now = self::now_dt();
         $todaystr = $now->format('Y-m-d');
-        $weekstr = $now->modify('monday this week')->format('Y-m-d');
+        $dow = (int) $now->format('N');
+        $weekstr = $now->modify('-' . ($dow - 1) . ' days')->format('Y-m-d');
         $monthstr = $now->format('Y-m-01');
         $yearstr = $now->format('Y-01-01');
         $earliest = min($weekstr, $yearstr);
@@ -143,6 +144,7 @@ class studytime_manager {
             'targetscore' => $overall && $overall->targetscore !== '' ? $overall->targetscore : '—',
             'rawscore' => $overall ? $overall->targetscore : '',
             'isoverall' => true,
+            'iscustom' => false,
         ];
 
         $courses = enrol_get_users_courses($userid, true, 'id, fullname, shortname');
@@ -157,6 +159,7 @@ class studytime_manager {
                 'targetscore' => $row && $row->targetscore !== '' ? $row->targetscore : '—',
                 'rawscore' => $row ? $row->targetscore : '',
                 'isoverall' => false,
+                'iscustom' => false,
             ];
         }
 
@@ -169,6 +172,7 @@ class studytime_manager {
                     'targetscore' => $row->targetscore !== '' ? $row->targetscore : '—',
                     'rawscore' => $row->targetscore,
                     'isoverall' => false,
+                    'iscustom' => true,
                 ];
             }
         }
@@ -238,6 +242,27 @@ class studytime_manager {
             'targetscore' => $targetscore !== '' ? $targetscore : '—',
             'rawscore' => $targetscore,
         ];
+    }
+
+    /**
+     * Delete a custom target score goal for a user.
+     *
+     * @param int $userid
+     * @param string $subjectkey
+     * @return bool
+     */
+    public static function delete_goal(int $userid, string $subjectkey): bool {
+        global $DB;
+
+        $subjectkey = trim($subjectkey);
+        if (strpos($subjectkey, 'custom_') !== 0) {
+            return false;
+        }
+
+        return $DB->delete_records('local_calculatestudytime_goal', [
+            'userid' => $userid,
+            'subjectkey' => $subjectkey,
+        ]);
     }
 
     /**
@@ -401,12 +426,10 @@ class studytime_manager {
                     $daynum++;
                 }
             }
-            if ($hasanyday || $w <= 5) {
-                $weeks[] = [
-                    'weeklabel' => get_string('weeknum', 'local_calculatestudytime', $w),
-                    'cells' => $cells,
-                ];
-            }
+            $weeks[] = [
+                'weeklabel' => get_string('weeknum', 'local_calculatestudytime', $w),
+                'cells' => $cells,
+            ];
         }
 
         $streak = self::compute_current_streak($userid);
@@ -483,7 +506,8 @@ class studytime_manager {
         global $DB;
 
         $now = self::now_dt();
-        $monday = $now->modify('monday this week')->setTime(0, 0, 0);
+        $dow = (int) $now->format('N');
+        $monday = $now->modify('-' . ($dow - 1) . ' days')->setTime(0, 0, 0);
         $sunday = $monday->modify('+6 days');
 
         $rowsdb = $DB->get_records_select(
@@ -517,6 +541,23 @@ class studytime_manager {
                 'name' => format_string($course->shortname ?: $course->fullname),
             ];
         }
+
+        // Also include custom subjects added in Your Goals.
+        $customgoals = $DB->get_records_select(
+            'local_calculatestudytime_goal',
+            "userid = :userid AND subjectkey LIKE 'custom_%'",
+            ['userid' => $userid],
+            'sortorder ASC, id ASC',
+            'id, subjectkey, subjectname'
+        );
+        foreach ($customgoals as $goal) {
+            $columns[] = [
+                'courseid' => -(int) $goal->id - 1000,
+                'subjectkey' => $goal->subjectkey,
+                'name' => format_string($goal->subjectname),
+            ];
+        }
+
         if (empty($columns) || $hasgeneral) {
             $columns[] = [
                 'courseid' => 0,
@@ -539,6 +580,7 @@ class studytime_manager {
                 $rowtotal += $sec;
                 $coltotals[$idx] += $sec;
                 $cells[] = [
+                    'subjectkey' => $col['subjectkey'],
                     'value' => $sec > 0 ? self::format_hm($sec, true) : '-',
                     'seconds' => $sec,
                 ];
@@ -553,8 +595,9 @@ class studytime_manager {
         }
 
         $totalcells = [];
-        foreach ($coltotals as $sec) {
+        foreach ($coltotals as $idx => $sec) {
             $totalcells[] = [
+                'subjectkey' => $columns[$idx]['subjectkey'],
                 'value' => $sec > 0 ? self::format_hm($sec, true) : '0m',
             ];
         }
@@ -575,7 +618,7 @@ class studytime_manager {
      * @param int $days
      * @return array
      */
-    public static function get_chart_series(int $userid, int $courseid = 0, int $days = 7): array {
+    public static function get_chart_series(int $userid, int $courseid = 0, int $days = 7, string $subjectkey = ''): array {
         global $DB;
 
         $days = ($days === 30) ? 30 : 7;
@@ -588,8 +631,26 @@ class studytime_manager {
             'end' => $now->format('Y-m-d'),
         ];
 
+        $subjectkey = trim($subjectkey);
+        $customgoal = null;
+        if ($subjectkey !== '' && strpos($subjectkey, 'custom_') === 0) {
+            $customgoal = $DB->get_record('local_calculatestudytime_goal', [
+                'userid' => $userid,
+                'subjectkey' => $subjectkey,
+            ], 'id, subjectname');
+            if ($customgoal) {
+                $courseid = -(int) $customgoal->id - 1000;
+            }
+        } else if ($subjectkey === 'all') {
+            $courseid = -1;
+        } else if ($subjectkey === 'general') {
+            $courseid = 0;
+        } else if (preg_match('/^course_(\d+)$/', $subjectkey, $cm)) {
+            $courseid = (int) $cm[1];
+        }
+
         $coursewhere = '';
-        if ($courseid >= 0) {
+        if ($courseid !== -1) {
             $coursewhere = ' AND courseid = :courseid';
             $params['courseid'] = $courseid;
         }
@@ -620,12 +681,14 @@ class studytime_manager {
         }
 
         $subjectname = get_string('generalstudy', 'local_calculatestudytime');
-        if ($courseid > 1) {
+        if ($customgoal) {
+            $subjectname = format_string($customgoal->subjectname);
+        } else if ($courseid > 1) {
             $course = $DB->get_record('course', ['id' => $courseid], 'id, fullname, shortname');
             if ($course) {
                 $subjectname = format_string($course->fullname ?: $course->shortname);
             }
-        } else if ($courseid < 0) {
+        } else if ($courseid === -1) {
             $subjectname = get_string('totalstudytime', 'local_calculatestudytime');
         }
 

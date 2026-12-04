@@ -41,6 +41,14 @@ $functions = [
         'ajax' => true,
         'loginrequired' => true,
     ],
+    'local_calculatestudytime_delete_goal' => [
+        'classname' => '\local_calculatestudytime\external\delete_goal',
+        'methodname' => 'execute',
+        'description' => 'Delete a custom subject target score goal.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+    ],
     'local_calculatestudytime_save_exam_date' => [
         'classname' => '\local_calculatestudytime\external\save_exam_date',
         'methodname' => 'execute',

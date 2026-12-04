@@ -47,12 +47,32 @@ class provider implements
             'local_calculatestudytime',
             [
                 'userid' => 'privacy:metadata:local_calculatestudytime:userid',
+                'courseid' => 'privacy:metadata:local_calculatestudytime:courseid',
                 'studydate' => 'privacy:metadata:local_calculatestudytime:studydate',
                 'duration' => 'privacy:metadata:local_calculatestudytime:duration',
                 'timecreated' => 'privacy:metadata:local_calculatestudytime:timecreated',
                 'timemodified' => 'privacy:metadata:local_calculatestudytime:timemodified',
             ],
             'privacy:metadata:local_calculatestudytime'
+        );
+
+        $collection->add_database_table(
+            'local_calculatestudytime_goal',
+            [
+                'userid' => 'privacy:metadata:local_calculatestudytime:userid',
+                'subjectname' => 'privacy:metadata:local_calculatestudytime_goal:subjectname',
+                'targetscore' => 'privacy:metadata:local_calculatestudytime_goal:targetscore',
+            ],
+            'privacy:metadata:local_calculatestudytime_goal'
+        );
+
+        $collection->add_database_table(
+            'local_calculatestudytime_exam',
+            [
+                'userid' => 'privacy:metadata:local_calculatestudytime:userid',
+                'examdate' => 'privacy:metadata:local_calculatestudytime_exam:examdate',
+            ],
+            'privacy:metadata:local_calculatestudytime_exam'
         );
 
         return $collection;
@@ -66,15 +86,21 @@ class provider implements
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
+        $params = [
+            'contextlevel' => CONTEXT_USER,
+            'userid1' => $userid,
+            'userid2' => $userid,
+            'userid3' => $userid,
+        ];
         $sql = "SELECT ctx.id
                   FROM {context} ctx
-                  JOIN {local_calculatestudytime} st ON st.userid = ctx.instanceid
                  WHERE ctx.contextlevel = :contextlevel
-                   AND st.userid = :userid";
-        $contextlist->add_from_sql($sql, [
-            'contextlevel' => CONTEXT_USER,
-            'userid' => $userid,
-        ]);
+                   AND (
+                       EXISTS (SELECT 1 FROM {local_calculatestudytime} st WHERE st.userid = ctx.instanceid AND st.userid = :userid1)
+                    OR EXISTS (SELECT 1 FROM {local_calculatestudytime_goal} gl WHERE gl.userid = ctx.instanceid AND gl.userid = :userid2)
+                    OR EXISTS (SELECT 1 FROM {local_calculatestudytime_exam} ex WHERE ex.userid = ctx.instanceid AND ex.userid = :userid3)
+                   )";
+        $contextlist->add_from_sql($sql, $params);
         return $contextlist;
     }
 
@@ -88,8 +114,10 @@ class provider implements
         if ($context->contextlevel !== CONTEXT_USER) {
             return;
         }
-        $sql = "SELECT userid FROM {local_calculatestudytime} WHERE userid = :userid";
-        $userlist->add_from_sql('userid', $sql, ['userid' => $context->instanceid]);
+        $params = ['userid' => $context->instanceid];
+        $userlist->add_from_sql('userid', "SELECT userid FROM {local_calculatestudytime} WHERE userid = :userid", $params);
+        $userlist->add_from_sql('userid', "SELECT userid FROM {local_calculatestudytime_goal} WHERE userid = :userid", $params);
+        $userlist->add_from_sql('userid', "SELECT userid FROM {local_calculatestudytime_exam} WHERE userid = :userid", $params);
     }
 
     /**
@@ -105,11 +133,17 @@ class provider implements
             if ($context->contextlevel !== CONTEXT_USER || (int) $context->instanceid !== (int) $userid) {
                 continue;
             }
-            $records = $DB->get_records('local_calculatestudytime', ['userid' => $userid], 'studydate ASC');
-            if ($records) {
+            $studyrecords = $DB->get_records('local_calculatestudytime', ['userid' => $userid], 'studydate ASC');
+            $goals = $DB->get_records('local_calculatestudytime_goal', ['userid' => $userid], 'sortorder ASC, id ASC');
+            $exam = $DB->get_records('local_calculatestudytime_exam', ['userid' => $userid]);
+            if ($studyrecords || $goals || $exam) {
                 writer::with_context($context)->export_data(
                     [get_string('pluginname', 'local_calculatestudytime')],
-                    (object) ['records' => array_values($records)]
+                    (object) [
+                        'study_records' => array_values($studyrecords),
+                        'goals' => array_values($goals),
+                        'exam' => array_values($exam),
+                    ]
                 );
             }
         }
@@ -124,7 +158,10 @@ class provider implements
         global $DB;
 
         if ($context->contextlevel === CONTEXT_USER) {
-            $DB->delete_records('local_calculatestudytime', ['userid' => $context->instanceid]);
+            $userid = $context->instanceid;
+            $DB->delete_records('local_calculatestudytime', ['userid' => $userid]);
+            $DB->delete_records('local_calculatestudytime_goal', ['userid' => $userid]);
+            $DB->delete_records('local_calculatestudytime_exam', ['userid' => $userid]);
         }
     }
 
@@ -140,6 +177,8 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context->contextlevel === CONTEXT_USER && (int) $context->instanceid === (int) $userid) {
                 $DB->delete_records('local_calculatestudytime', ['userid' => $userid]);
+                $DB->delete_records('local_calculatestudytime_goal', ['userid' => $userid]);
+                $DB->delete_records('local_calculatestudytime_exam', ['userid' => $userid]);
             }
         }
     }
@@ -156,9 +195,12 @@ class provider implements
         if ($context->contextlevel !== CONTEXT_USER) {
             return;
         }
-        $userids = $userlist->get_userids();
-        if (in_array((int) $context->instanceid, array_map('intval', $userids), true)) {
-            $DB->delete_records('local_calculatestudytime', ['userid' => $context->instanceid]);
+        $userids = array_map('intval', $userlist->get_userids());
+        if (in_array((int) $context->instanceid, $userids, true)) {
+            $userid = $context->instanceid;
+            $DB->delete_records('local_calculatestudytime', ['userid' => $userid]);
+            $DB->delete_records('local_calculatestudytime_goal', ['userid' => $userid]);
+            $DB->delete_records('local_calculatestudytime_exam', ['userid' => $userid]);
         }
     }
 }

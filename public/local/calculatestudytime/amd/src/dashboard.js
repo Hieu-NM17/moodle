@@ -26,6 +26,19 @@ import Ajax from 'core/ajax';
 let initialized = false;
 
 /**
+ * Escape HTML special characters for safe attribute/text interpolation.
+ *
+ * @param {string} str
+ * @return {string}
+ */
+const escapeHtml = (str) => String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
  * Render an interactive SVG line chart into container.
  *
  * @param {HTMLElement} container
@@ -67,16 +80,18 @@ const renderLineChart = (container, chartData) => {
 
     const step = points.length > 10 ? 5 : 1;
     const xLabels = coords.filter((_, idx) => idx % step === 0 || idx === coords.length - 1).map((c) =>
-        `<text x="${c.x.toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="10" fill="#64748b">${c.point.label}</text>`
+        `<text x="${c.x.toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="10" fill="#64748b">${escapeHtml(c.point.label)}</text>`
     ).join('');
 
     const dots = coords.map((c, idx) =>
-        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="#0f6cbf" stroke="#ffffff" stroke-width="1.5" ` +
-        `class="local-cst-chart-dot" data-idx="${idx}" style="cursor:pointer"/>`
+        `<g class="local-cst-chart-point" data-idx="${idx}" style="cursor:pointer">` +
+        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="10" fill="transparent"/>` +
+        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="#0f6cbf" stroke="#ffffff" stroke-width="1.5"/>` +
+        `</g>`
     ).join('');
 
     container.innerHTML = `
-        <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" role="img" aria-label="${chartData.subjectname}">
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" role="img" aria-label="${escapeHtml(chartData.subjectname)}">
             ${yTicks}
             ${xLabels}
             ${areaPath ? `<path d="${areaPath}" fill="rgba(15, 108, 191, 0.12)"/>` : ''}
@@ -86,7 +101,7 @@ const renderLineChart = (container, chartData) => {
     `;
 
     const tooltip = document.getElementById('local-cst-chart-tooltip');
-    container.querySelectorAll('.local-cst-chart-dot').forEach((dot) => {
+    container.querySelectorAll('.local-cst-chart-point').forEach((dot) => {
         dot.addEventListener('mouseenter', (e) => {
             const p = points[Number(dot.dataset.idx)];
             if (!tooltip || !p) {
@@ -94,10 +109,11 @@ const renderLineChart = (container, chartData) => {
             }
             tooltip.textContent = `${p.fulldate}: ${p.formatted}`;
             tooltip.classList.remove('d-none');
-            const rect = container.getBoundingClientRect();
             const parentRect = container.parentElement.getBoundingClientRect();
-            tooltip.style.left = Math.max(8, e.clientX - parentRect.left - 40) + 'px';
-            tooltip.style.top = Math.max(8, rect.top - parentRect.top - 10) + 'px';
+            const left = Math.min(Math.max(8, e.clientX - parentRect.left - 45), Math.max(8, parentRect.width - 140));
+            const top = Math.max(8, e.clientY - parentRect.top - 34);
+            tooltip.style.left = `${left}px`;
+            tooltip.style.top = `${top}px`;
         });
         dot.addEventListener('mouseleave', () => {
             if (tooltip) {
@@ -135,9 +151,10 @@ const renderCalendar = (card, cal) => {
                 c.istoday ? 'is-today' : '',
             ].filter(Boolean).join(' ');
             return `<button type="button" class="${cls}" ${c.empty ? 'disabled' : ''} ` +
-                `data-date="${c.date}" data-displaydate="${c.displaydate}" data-formatted="${c.formatted}">${c.day}</button>`;
+                `data-date="${escapeHtml(c.date)}" data-displaydate="${escapeHtml(c.displaydate)}" ` +
+                `data-formatted="${escapeHtml(c.formatted)}">${escapeHtml(c.day)}</button>`;
         }).join('');
-        return `<div class="local-cst-cal-row"><div class="local-cst-cal-week">${w.weeklabel}</div>` +
+        return `<div class="local-cst-cal-row"><div class="local-cst-cal-week">${escapeHtml(w.weeklabel)}</div>` +
             `<div class="local-cst-cal-days">${cellsHtml}</div></div>`;
     }).join('');
 
@@ -146,7 +163,7 @@ const renderCalendar = (card, cal) => {
             <div class="local-cst-month-nav">
                 <button type="button" class="local-cst-nav-btn" id="local-cst-prev-month"
                         data-year="${cal.prevyear}" data-month="${cal.prevmonth}" aria-label="Previous month">‹</button>
-                <span class="local-cst-month-label" id="local-cst-month-label">${cal.monthlabel}</span>
+                <span class="local-cst-month-label" id="local-cst-month-label">${escapeHtml(cal.monthlabel)}</span>
                 <button type="button" class="local-cst-nav-btn" id="local-cst-next-month"
                         data-year="${cal.nextyear}" data-month="${cal.nextmonth}" aria-label="Next month">›</button>
             </div>
@@ -154,6 +171,67 @@ const renderCalendar = (card, cal) => {
                 <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
             </div>
         </div>`;
+};
+
+/**
+ * Sync a custom subject column into or remove it from the Weekly Study Time table.
+ *
+ * @param {HTMLElement|null} table
+ * @param {string} subjectkey
+ * @param {string} subjectname
+ */
+const upsertWeeklySubjectColumn = (table, subjectkey, subjectname) => {
+    if (!table || !subjectkey || !subjectkey.startsWith('custom_')) {
+        return;
+    }
+    const existingHeader = table.querySelector(`thead th[data-subjectkey="${subjectkey}"]`);
+    if (existingHeader) {
+        const btn = existingHeader.querySelector('.local-cst-col-btn');
+        if (btn) {
+            btn.dataset.subjectname = subjectname;
+            btn.innerHTML = `${escapeHtml(subjectname)} <span class="local-cst-chart-mini" aria-hidden="true">📈</span>`;
+        }
+        return;
+    }
+
+    const headRow = table.querySelector('thead tr');
+    if (headRow) {
+        const th = document.createElement('th');
+        th.dataset.subjectkey = subjectkey;
+        th.innerHTML = `<button type="button" class="local-cst-col-btn" ` +
+            `data-courseid="0" data-subjectkey="${escapeHtml(subjectkey)}" data-subjectname="${escapeHtml(subjectname)}" ` +
+            `title="Xem biểu đồ xu hướng">${escapeHtml(subjectname)} ` +
+            `<span class="local-cst-chart-mini" aria-hidden="true">📈</span></button>`;
+        headRow.appendChild(th);
+    }
+
+    table.querySelectorAll('tbody tr').forEach((row) => {
+        const td = document.createElement('td');
+        td.dataset.subjectkey = subjectkey;
+        td.textContent = '-';
+        row.appendChild(td);
+    });
+
+    const footRow = table.querySelector('tfoot tr');
+    if (footRow) {
+        const th = document.createElement('th');
+        th.dataset.subjectkey = subjectkey;
+        th.textContent = '0m';
+        footRow.appendChild(th);
+    }
+};
+
+/**
+ * Remove a custom subject column from the Weekly Study Time table.
+ *
+ * @param {HTMLElement|null} table
+ * @param {string} subjectkey
+ */
+const removeWeeklySubjectColumn = (table, subjectkey) => {
+    if (!table || !subjectkey || !subjectkey.startsWith('custom_')) {
+        return;
+    }
+    table.querySelectorAll(`[data-subjectkey="${subjectkey}"]`).forEach((el) => el.remove());
 };
 
 /**
@@ -168,6 +246,8 @@ export const init = () => {
         return;
     }
     initialized = true;
+
+    const weeklyTable = document.getElementById('local-cst-weekly-table');
 
     // Card 1: Goals inline editor.
     const goalForm = document.getElementById('local-cst-goal-form');
@@ -199,16 +279,35 @@ export const init = () => {
 
     if (goalsList) {
         goalsList.addEventListener('click', (e) => {
+            const deleteBtn = e.target.closest('.local-cst-delete-goal-btn');
             const editBtn = e.target.closest('.local-cst-edit-goal-btn');
             const item = e.target.closest('.local-cst-goal-item');
             if (!item) {
                 return;
             }
+            const subjectkey = item.dataset.subjectkey || '';
+            if (deleteBtn) {
+                e.stopPropagation();
+                if (!subjectkey.startsWith('custom_')) {
+                    return;
+                }
+                Ajax.call([{
+                    methodname: 'local_calculatestudytime_delete_goal',
+                    args: {subjectkey},
+                }])[0].then((res) => {
+                    if (res && res.deleted) {
+                        item.remove();
+                        removeWeeklySubjectColumn(weeklyTable, subjectkey);
+                    }
+                    return res;
+                }).catch(() => {});
+                return;
+            }
             if (editBtn) {
                 e.stopPropagation();
-                const isCustom = (item.dataset.subjectkey || '').startsWith('custom_');
+                const isCustom = subjectkey.startsWith('custom_');
                 openGoalForm(
-                    item.dataset.subjectkey,
+                    subjectkey,
                     item.dataset.subjectname,
                     item.dataset.rawscore,
                     item.dataset.courseid,
@@ -217,8 +316,8 @@ export const init = () => {
                 return;
             }
             const courseId = Number(item.dataset.courseid);
-            if (courseId > 1) {
-                loadChart(courseId, 7);
+            if (courseId > 1 || subjectkey.startsWith('custom_')) {
+                loadChart(courseId, 7, subjectkey);
             }
         });
     }
@@ -229,41 +328,63 @@ export const init = () => {
     }
 
     const saveGoalBtn = document.getElementById('local-cst-goal-save');
-    if (saveGoalBtn) {
-        saveGoalBtn.addEventListener('click', () => {
-            const key = goalKeyInput.value;
-            const name = goalNameInput.value.trim();
-            const score = goalScoreInput.value.trim();
-            const courseid = Number(goalCourseInput.value) || 0;
-            if (!name) {
-                goalNameInput.focus();
-                return;
+    const submitGoal = () => {
+        const key = goalKeyInput.value;
+        const name = goalNameInput.value.trim();
+        const score = goalScoreInput.value.trim();
+        const courseid = Number(goalCourseInput.value) || 0;
+        if (!name) {
+            goalNameInput.focus();
+            return;
+        }
+        Ajax.call([{
+            methodname: 'local_calculatestudytime_save_goal',
+            args: {subjectkey: key, subjectname: name, targetscore: score, courseid},
+        }])[0].then((res) => {
+            let card = goalsList.querySelector(`[data-subjectkey="${res.subjectkey}"]`);
+            if (!card) {
+                card = document.createElement('div');
+                card.className = 'local-cst-goal-item';
+                card.dataset.subjectkey = res.subjectkey;
+                card.dataset.courseid = '0';
+                card.innerHTML = `<div class="local-cst-goal-name"></div>` +
+                    `<div class="local-cst-goal-bottom"><span class="local-cst-goal-score"></span>` +
+                    `<div class="local-cst-goal-actions">` +
+                    `<button type="button" class="local-cst-pencil-btn local-cst-edit-goal-btn" title="Chỉnh sửa">` +
+                    `<span aria-hidden="true">✎</span></button>` +
+                    `<button type="button" class="local-cst-pencil-btn local-cst-delete-goal-btn" title="Xóa">` +
+                    `<span aria-hidden="true">×</span></button>` +
+                    `</div></div>`;
+                goalsList.appendChild(card);
             }
-            Ajax.call([{
-                methodname: 'local_calculatestudytime_save_goal',
-                args: {subjectkey: key, subjectname: name, targetscore: score, courseid},
-            }])[0].then((res) => {
-                let card = goalsList.querySelector(`[data-subjectkey="${res.subjectkey}"]`);
-                if (!card) {
-                    card = document.createElement('div');
-                    card.className = 'local-cst-goal-item';
-                    card.dataset.subjectkey = res.subjectkey;
-                    card.dataset.courseid = '0';
-                    card.innerHTML = `<div class="local-cst-goal-name"></div>` +
-                        `<div class="local-cst-goal-bottom"><span class="local-cst-goal-score"></span>` +
-                        `<button type="button" class="local-cst-pencil-btn local-cst-edit-goal-btn" title="Edit">` +
-                        `<span aria-hidden="true">✎</span></button></div>`;
-                    goalsList.appendChild(card);
-                }
-                card.dataset.subjectname = res.subjectname;
-                card.dataset.rawscore = res.rawscore;
-                card.querySelector('.local-cst-goal-name').textContent = res.subjectname;
-                card.querySelector('.local-cst-goal-score').textContent = res.targetscore;
-                goalForm.classList.add('d-none');
-                return res;
-            }).catch(() => {});
-        });
+            card.dataset.subjectname = res.subjectname;
+            card.dataset.rawscore = res.rawscore;
+            const nameEl = card.querySelector('.local-cst-goal-name');
+            nameEl.textContent = res.subjectname;
+            nameEl.title = res.subjectname;
+            card.querySelector('.local-cst-goal-score').textContent = res.targetscore;
+            upsertWeeklySubjectColumn(weeklyTable, res.subjectkey, res.subjectname);
+            goalForm.classList.add('d-none');
+            return res;
+        }).catch(() => {});
+    };
+
+    if (saveGoalBtn) {
+        saveGoalBtn.addEventListener('click', submitGoal);
     }
+    [goalNameInput, goalScoreInput].forEach((inp) => {
+        if (!inp) {
+            return;
+        }
+        inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitGoal();
+            } else if (e.key === 'Escape' && goalForm) {
+                goalForm.classList.add('d-none');
+            }
+        });
+    });
 
     // Card 2: Exam date editor.
     const examEditBtn = document.getElementById('local-cst-exam-edit-btn');
@@ -311,7 +432,7 @@ export const init = () => {
                 const month = Number(navBtn.dataset.month);
                 Ajax.call([{
                     methodname: 'local_calculatestudytime_get_dashboard_data',
-                    args: {year, month, courseid: 0, days: 7},
+                    args: {year, month, courseid: 0, days: 7, subjectkey: ''},
                 }])[0].then((res) => {
                     if (res && res.calendar) {
                         renderCalendar(streakCard, res.calendar);
@@ -322,26 +443,42 @@ export const init = () => {
             }
             const dayBtn = e.target.closest('.local-cst-cal-cell:not(.is-empty)');
             if (dayBtn && dayDetail) {
+                streakCard.querySelectorAll('.local-cst-cal-cell.is-selected').forEach((el) => {
+                    el.classList.remove('is-selected');
+                });
+                dayBtn.classList.add('is-selected');
                 dayDetail.textContent = `📅 ${dayBtn.dataset.displaydate}: ${dayBtn.dataset.formatted}`;
                 dayDetail.classList.remove('d-none');
             }
         });
     }
 
-    // Card 4: Weekly table column click -> Line Chart.
+    // Card 4: Weekly table column click -> highlight active header + Line Chart.
     const chartPanel = document.getElementById('local-cst-chart-panel');
     const chartTitle = document.getElementById('local-cst-chart-title');
     const chartBody = document.getElementById('local-cst-chart-body');
     const chartClose = document.getElementById('local-cst-chart-close');
     let currentCourseId = 0;
+    let currentSubjectKey = '';
 
-    const loadChart = (courseid, days) => {
+    const setActiveColumn = (subjectkey) => {
+        if (!weeklyTable) {
+            return;
+        }
+        weeklyTable.querySelectorAll('.local-cst-col-btn').forEach((btn) => {
+            btn.classList.toggle('is-active', Boolean(subjectkey) && btn.dataset.subjectkey === subjectkey);
+        });
+    };
+
+    const loadChart = (courseid, days, subjectkey = '') => {
         currentCourseId = courseid;
+        currentSubjectKey = subjectkey;
+        setActiveColumn(subjectkey);
         const year = Number(streakCard?.dataset.year) || 0;
         const month = Number(streakCard?.dataset.month) || 0;
         Ajax.call([{
             methodname: 'local_calculatestudytime_get_dashboard_data',
-            args: {year, month, courseid, days},
+            args: {year, month, courseid, days, subjectkey},
         }])[0].then((res) => {
             if (!res || !res.chart || !chartPanel) {
                 return res;
@@ -356,21 +493,28 @@ export const init = () => {
         }).catch(() => {});
     };
 
-    root.querySelectorAll('.local-cst-col-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            loadChart(Number(btn.dataset.courseid), 7);
+    if (weeklyTable) {
+        weeklyTable.addEventListener('click', (e) => {
+            const btn = e.target.closest('.local-cst-col-btn');
+            if (!btn) {
+                return;
+            }
+            loadChart(Number(btn.dataset.courseid), 7, btn.dataset.subjectkey || '');
         });
-    });
+    }
 
     if (chartPanel) {
         chartPanel.querySelectorAll('[data-days]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                loadChart(currentCourseId, Number(btn.dataset.days));
+                loadChart(currentCourseId, Number(btn.dataset.days), currentSubjectKey);
             });
         });
     }
 
     if (chartClose && chartPanel) {
-        chartClose.addEventListener('click', () => chartPanel.classList.add('d-none'));
+        chartClose.addEventListener('click', () => {
+            chartPanel.classList.add('d-none');
+            setActiveColumn('');
+        });
     }
 };
