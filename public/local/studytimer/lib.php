@@ -31,7 +31,7 @@ defined('MOODLE_INTERNAL') || die();
  * @return string
  */
 function local_studytimer_render_navbar_output(\renderer_base $output): string {
-    if (during_initial_install() || !isloggedin() || isguestuser()) {
+    if (!\local_studytimer\hook_callbacks::can_use()) {
         return '';
     }
 

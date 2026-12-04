@@ -32,7 +32,7 @@ $cm = get_coursemodule_from_id('quiz', $cmid, 0, false, MUST_EXIST);
 $course = get_course($cm->course);
 require_login($course, false, $cm);
 $context = context_module::instance($cm->id);
-require_capability('local/quizretry:use', $context);
+retry_manager::require_access($context);
 
 $PAGE->set_url(new moodle_url('/local/quizretry/index.php', ['cmid' => $cm->id]));
 $PAGE->set_context($context);

@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Study Timer (Pomodoro & Quiz Pacing)';
+$string['studytimer:use'] = 'Use Study Timer (Pomodoro & Quiz Pacing)';
 $string['navbartoggle'] = 'Toggle Study Timer';
 $string['popuptitle'] = 'Pomodoro';
 $string['closepopup'] = 'Collapse';

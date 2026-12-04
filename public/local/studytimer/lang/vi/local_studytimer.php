@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Đồng hồ học tập (Pomodoro & Quiz Pacing)';
+$string['studytimer:use'] = 'Sử dụng đồng hồ học tập (Pomodoro & Quiz Pacing)';
 $string['navbartoggle'] = 'Bật/tắt đồng hồ học tập';
 $string['popuptitle'] = 'Pomodoro';
 $string['closepopup'] = 'Thu gọn';
