@@ -154,6 +154,37 @@ class retry_manager {
     }
 
     /**
+     * Check whether the current user can access Quiz Retry in the given context.
+     *
+     * Requires the local/quizretry:use capability AND active Study Mode (when local_studymode is installed),
+     * so even Site Administrators only see Quiz Retry while in Study Mode.
+     *
+     * @param \context $context
+     * @return bool
+     */
+    public static function can_use(\context $context): bool {
+        if (!get_capability_info('local/quizretry:use') || !has_capability('local/quizretry:use', $context)) {
+            return false;
+        }
+        if (class_exists(\local_studymode\manager::class) && !\local_studymode\manager::is_active(null, $context)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Require access to Quiz Retry in the given context, throwing an exception if denied.
+     *
+     * @param \context $context
+     */
+    public static function require_access(\context $context): void {
+        require_capability('local/quizretry:use', $context);
+        if (class_exists(\local_studymode\manager::class) && !\local_studymode\manager::is_active(null, $context)) {
+            throw new moodle_exception('error_nocapability', self::COMPONENT);
+        }
+    }
+
+    /**
      * Check whether the current user may practise the wrong questions of a quiz attempt.
      *
      * The learner can only start a practice if they are already allowed to see which questions
@@ -174,7 +205,7 @@ class retry_manager {
             $result->reason = 'notowner';
         } else if (!$attemptobj->is_finished()) {
             $result->reason = 'notfinished';
-        } else if (!has_capability('local/quizretry:use', $attemptobj->get_context())) {
+        } else if (!self::can_use($attemptobj->get_context())) {
             $result->reason = 'nocapability';
         } else {
             $options = $attemptobj->get_display_options(true);
@@ -239,7 +270,7 @@ class retry_manager {
         if ($parent->userid != $USER->id) {
             throw new moodle_exception('error_notowner', self::COMPONENT, $returnurl);
         }
-        require_capability('local/quizretry:use', $context);
+        self::require_access($context);
         if ($parent->status !== self::STATUS_FINISHED) {
             throw new moodle_exception('error_notfinished', self::COMPONENT, $returnurl);
         }

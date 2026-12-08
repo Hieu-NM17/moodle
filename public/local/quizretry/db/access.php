@@ -26,14 +26,10 @@ defined('MOODLE_INTERNAL') || die();
 
 $capabilities = [
     // Allows a user to practise the questions they got wrong in a finished quiz attempt.
+    // Granted exclusively via the Study Mode role (local_studymode) by default.
     'local/quizretry:use' => [
         'captype' => 'write',
         'contextlevel' => CONTEXT_MODULE,
-        'archetypes' => [
-            'student' => CAP_ALLOW,
-            'teacher' => CAP_ALLOW,
-            'editingteacher' => CAP_ALLOW,
-            'manager' => CAP_ALLOW,
-        ],
+        'archetypes' => [],
     ],
 ];

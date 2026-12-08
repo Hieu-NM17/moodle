@@ -53,7 +53,7 @@ function local_quizretry_question_pluginfile($course, $context, $component, $fil
         send_file_not_found();
     }
     require_login($cm->course, false, $cm);
-    require_capability('local/quizretry:use', context_module::instance($cm->id));
+    \local_quizretry\retry_manager::require_access(context_module::instance($cm->id));
 
     $quba = question_engine::load_questions_usage_by_activity($qubaid);
     $displayoptions = \local_quizretry\retry_manager::get_display_options(
