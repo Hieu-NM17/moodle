@@ -87,7 +87,7 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
         $goaltable->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $goaltable->add_field('subjectkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL, null, null);
         $goaltable->add_field('subjectname', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
-        $goaltable->add_field('targetscore', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL, null, '');
+        $goaltable->add_field('targetscore', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL, null, null);
         $goaltable->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $goaltable->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $goaltable->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
@@ -102,8 +102,8 @@ function xmldb_local_calculatestudytime_upgrade(int $oldversion): bool {
         $examtable = new xmldb_table('local_calculatestudytime_exam');
         $examtable->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
         $examtable->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
-        $examtable->add_field('examdate', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, '');
-        $examtable->add_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '');
+        $examtable->add_field('examdate', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, null);
+        $examtable->add_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
         $examtable->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $examtable->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $examtable->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
