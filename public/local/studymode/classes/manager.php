@@ -37,6 +37,7 @@ class manager {
     public const STUDY_CAPABILITIES = [
         'local/studytimer:use',
         'local/quizretry:use',
+        'local/studymode:usespace',
     ];
 
     /** @var string[] Role archetypes allowed to switch into Study Mode via Moodle's native "Switch role to...". */
@@ -121,6 +122,7 @@ class manager {
         }
 
         self::sync_study_capabilities($roleid);
+        space_manager::ensure_owner_role_configured();
 
         return $roleid;
     }
@@ -142,12 +144,13 @@ class manager {
         $caps = array_merge(self::STUDY_CAPABILITIES, ['local/studymode:toggle']);
 
         foreach ($caps as $cap) {
-            if ($DB->record_exists('capabilities', ['name' => $cap])) {
-                if (!$DB->record_exists('role_capabilities', [
+            if ($DB->record_exists('capabilities', ['name' => $cap]) && get_capability_info($cap)) {
+                $existing = $DB->get_record('role_capabilities', [
                     'roleid' => $roleid,
                     'capability' => $cap,
                     'contextid' => $syscontext->id,
-                ])) {
+                ]);
+                if (!$existing || (int) $existing->permission !== CAP_ALLOW) {
                     assign_capability($cap, CAP_ALLOW, $roleid, $syscontext->id, true);
                 }
             }
@@ -268,12 +271,18 @@ class manager {
     /**
      * Enable or disable self-assigned Study Mode for a user at system context.
      *
+     * Also synchronizes any active course-level "Switch role to..." (rsw) state for the current user:
+     * when a user has switched to another role (e.g. Student) in a course and turns Study Mode ON,
+     * Moodle's rsw otherwise overrides system-level role assignments and blocks Study Mode capabilities.
+     * We switch the active rsw to the Study Mode role (remembering the previous switched role in session)
+     * and restore the previous switched role when Study Mode is turned OFF.
+     *
      * @param int $userid Target user ID.
      * @param bool $enable True to enter Study Mode, false to leave it.
      * @return bool The resulting enabled state.
      */
     public static function set_active(int $userid, bool $enable): bool {
-        global $USER;
+        global $DB, $SESSION, $USER;
 
         $roleid = self::get_role_id() ?? self::ensure_role_configured();
         $syscontext = context_system::instance();
@@ -281,14 +290,47 @@ class manager {
         if ($enable) {
             self::sync_study_capabilities($roleid);
             role_assign($roleid, $userid, $syscontext->id, self::COMPONENT);
+            space_manager::sync_user_access($userid, true);
         } else {
             role_unassign($roleid, $userid, $syscontext->id, self::COMPONENT);
+            space_manager::sync_user_access($userid, false);
         }
 
         self::reset_cache();
 
         if ($userid === (int) $USER->id) {
             reload_all_capabilities();
+
+            if ($enable) {
+                if (!empty($USER->access['rsw']) && is_array($USER->access['rsw'])) {
+                    if (empty($SESSION->local_studymode_prev_rsw) || !is_array($SESSION->local_studymode_prev_rsw)) {
+                        $SESSION->local_studymode_prev_rsw = [];
+                    }
+                    foreach ($USER->access['rsw'] as $path => $switchedroleid) {
+                        if ((int) $switchedroleid !== $roleid) {
+                            $ctxrecord = $DB->get_record('context', ['path' => $path]);
+                            if ($ctxrecord) {
+                                $rswcontext = context::instance_by_id($ctxrecord->id);
+                                if (!isset($SESSION->local_studymode_prev_rsw[$path])) {
+                                    $SESSION->local_studymode_prev_rsw[$path] = (int) $switchedroleid;
+                                }
+                                role_switch($roleid, $rswcontext);
+                            }
+                        }
+                    }
+                }
+            } else if (!empty($SESSION->local_studymode_prev_rsw) && is_array($SESSION->local_studymode_prev_rsw)) {
+                foreach ($SESSION->local_studymode_prev_rsw as $path => $prevroleid) {
+                    if (!empty($USER->access['rsw'][$path]) && (int) $USER->access['rsw'][$path] === $roleid) {
+                        $ctxrecord = $DB->get_record('context', ['path' => $path]);
+                        if ($ctxrecord) {
+                            $rswcontext = context::instance_by_id($ctxrecord->id);
+                            role_switch((int) $prevroleid, $rswcontext);
+                        }
+                    }
+                }
+                unset($SESSION->local_studymode_prev_rsw);
+            }
         }
 
         return $enable;

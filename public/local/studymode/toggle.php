@@ -43,15 +43,26 @@ if ($returnurlparam !== '') {
     $returnurl = $fallbackurl;
 }
 
+$enableparam = optional_param('enable', -1, PARAM_INT);
 $currentlyselfassigned = \local_studymode\manager::is_self_assigned((int) $USER->id);
-$newstate = !$currentlyselfassigned;
+$newstate = ($enableparam === 0 || $enableparam === 1)
+    ? (bool) $enableparam
+    : !$currentlyselfassigned;
 
 \local_studymode\manager::set_active((int) $USER->id, $newstate);
 
-// If turning Study Mode off while viewing a Study-Mode-only page (e.g. local_quizretry),
+// If turning Study Mode off while viewing a Study-Mode-only page (e.g. local_quizretry,
+// personal study space, or an activity inside the user's personal study course),
 // redirect to dashboard so the user does not land on a permission error page.
-if (!$newstate && strpos($returnurl->get_path(), '/local/quizretry/') !== false) {
-    $returnurl = $fallbackurl;
+if (!$newstate) {
+    $returnpath = $returnurl->get_path();
+    if (
+        strpos($returnpath, '/local/quizretry/') !== false ||
+        strpos($returnpath, '/local/studymode/space.php') !== false ||
+        \local_studymode\space_manager::is_user_space_url($returnurl, (int) $USER->id)
+    ) {
+        $returnurl = $fallbackurl;
+    }
 }
 
 $message = get_string($newstate ? 'statusactivated' : 'statusdeactivated', 'local_studymode');

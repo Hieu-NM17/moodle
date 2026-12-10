@@ -31,10 +31,38 @@ defined('MOODLE_INTERNAL') || die();
  * @return bool
  */
 function xmldb_local_studymode_upgrade(int $oldversion): bool {
+    global $DB;
+    $dbman = $DB->get_manager();
+
     if ($oldversion < 2026120101) {
         // Re-sync study capabilities now that sibling plugins (e.g. local_studytimer) have registered theirs.
         \local_studymode\manager::ensure_role_configured();
         upgrade_plugin_savepoint(true, 2026120101, 'local', 'studymode');
+    }
+
+    if ($oldversion < 2026121000) {
+        // Create local_studymode_space table for personal self-study question banks & quizzes.
+        $table = new xmldb_table('local_studymode_space');
+
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('qbankcmid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('userid', XMLDB_KEY_FOREIGN_UNIQUE, ['userid'], 'user', ['id']);
+        $table->add_key('courseid', XMLDB_KEY_FOREIGN_UNIQUE, ['courseid'], 'course', ['id']);
+
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Configure studymodeowner role and sync local/studymode:usespace capability.
+        \local_studymode\manager::ensure_role_configured();
+
+        upgrade_plugin_savepoint(true, 2026121000, 'local', 'studymode');
     }
 
     return true;

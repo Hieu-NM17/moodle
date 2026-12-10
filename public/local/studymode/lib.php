@@ -61,13 +61,25 @@ function local_studymode_render_navbar_output(\renderer_base $output): string {
         $title = get_string('navbartoggleon', 'local_studymode');
     }
 
+    $spaceurl = '';
+    $spacelabel = '';
+    if ($isactive && \local_studymode\space_manager::is_table_ready()) {
+        $spaceurl = (new \moodle_url('/local/studymode/space.php'))->out(false);
+        $spacelabel = get_string('navbarspace', 'local_studymode');
+    }
+
     return $output->render_from_template('local_studymode/navbar_toggle', [
         'isactive' => $isactive,
         'interactive' => $interactive,
+        'nextstate' => $isactive ? 0 : 1,
         'actionurl' => (new \moodle_url('/local/studymode/toggle.php'))->out(false),
         'sesskey' => sesskey(),
         'returnurl' => $returnurl,
         'label' => $label,
         'title' => $title,
+        'showspace' => $spaceurl !== '',
+        'spaceurl' => $spaceurl,
+        'spacelabel' => $spacelabel,
+        'spacetitle' => get_string('navbarspacetitle', 'local_studymode'),
     ]);
 }
