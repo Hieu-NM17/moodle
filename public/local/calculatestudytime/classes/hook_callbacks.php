@@ -29,7 +29,7 @@ use core\hook\output\before_footer_html_generation;
  */
 class hook_callbacks {
     /**
-     * Load active study time tracker on logged-in pages and render Summary & Bar Chart block on /my/.
+     * Load quiz-attempt time tracker during active quiz attempts and render Summary & Bar Chart block on /my/.
      *
      * @param before_footer_html_generation $hook
      */
@@ -44,13 +44,16 @@ class hook_callbacks {
             return;
         }
 
-        $courseid = (!empty($COURSE->id) && (int) $COURSE->id > 1) ? (int) $COURSE->id : 0;
+        // Only track time when the user is actively taking a quiz (attempt or summary page).
+        if (in_array($PAGE->pagetype, ['mod-quiz-attempt', 'mod-quiz-summary'], true)) {
+            $courseid = (!empty($COURSE->id) && (int) $COURSE->id > 1) ? (int) $COURSE->id : 0;
 
-        $PAGE->requires->js_call_amd('local_calculatestudytime/tracker', 'init', [[
-            'heartbeatInterval' => 30,
-            'idleTimeout' => 150,
-            'courseid' => $courseid,
-        ]]);
+            $PAGE->requires->js_call_amd('local_calculatestudytime/tracker', 'init', [[
+                'heartbeatInterval' => 30,
+                'courseid' => $courseid,
+            ]]);
+            return;
+        }
 
         if ($PAGE->pagetype !== 'my-index') {
             return;
