@@ -14,7 +14,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Quiz attempt time heartbeat tracker (counts continuously during attempt, including tab switches).
+ * Quiz attempt time heartbeat tracker.
+ *
+ * Pauses counting when:
+ * - User is on a studytimer break
+ * - Browser tab is hidden / switched away
+ * - User is idle for more than idleTimeoutSeconds (default 60s)
  *
  * @module     local_calculatestudytime/tracker
  * @copyright  2026 Khoa
@@ -24,6 +29,30 @@
 import Ajax from 'core/ajax';
 
 let initialized = false;
+
+/**
+ * Check whether the user is currently on a break in local_studytimer.
+ *
+ * @return {boolean}
+ */
+const isOnBreak = () => {
+    const breakOverlay = document.getElementById('local-studytimer-break-overlay');
+    if (breakOverlay && !breakOverlay.classList.contains('d-none')) {
+        return true;
+    }
+    const statusPill = document.getElementById('local-studytimer-status-pill');
+    if (statusPill && statusPill.classList.contains('is-break')) {
+        return true;
+    }
+    return false;
+};
+
+/**
+ * Check whether the browser tab is currently hidden.
+ *
+ * @return {boolean}
+ */
+const isTabHidden = () => document.visibilityState !== 'visible' || Boolean(document.hidden);
 
 /**
  * Update cumulative display if present on the page.
@@ -56,11 +85,29 @@ export const init = (config = {}) => {
     initialized = true;
 
     const heartbeatInterval = Math.max(5, Number(config.heartbeatInterval) || 30);
+    const idleTimeoutMs = Math.max(5, Number(config.idleTimeoutSeconds) || 60) * 1000;
     const courseId = Number(config.courseid) || 0;
 
     let lastTick = Date.now();
+    let lastActivity = Date.now();
     let accumulatedSeconds = 0;
     let inFlight = false;
+
+    const isIdle = (now) => (now - lastActivity) > idleTimeoutMs;
+    const shouldTrack = (now) => !isTabHidden() && !isOnBreak() && !isIdle(now);
+
+    const markActivity = () => {
+        const now = Date.now();
+        if (isIdle(now)) {
+            lastTick = now;
+        }
+        lastActivity = now;
+    };
+
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel', 'click'].forEach((eventName) => {
+        document.addEventListener(eventName, markActivity, {passive: true});
+    });
+    window.addEventListener('focus', markActivity);
 
     const flush = () => {
         const secondsToSend = Math.min(120, Math.floor(accumulatedSeconds));
@@ -83,10 +130,17 @@ export const init = (config = {}) => {
         });
     };
 
-    // Count elapsed wall-clock time continuously while the quiz attempt is open,
-    // including when the user switches to another tab.
+    // Count elapsed time only while tab is visible, not on break, and user is not idle (> 60s).
     window.setInterval(() => {
         const now = Date.now();
+        if (!shouldTrack(now)) {
+            lastTick = now;
+            if (accumulatedSeconds >= 1) {
+                flush();
+            }
+            return;
+        }
+
         const deltaSeconds = Math.min(120, Math.max(0, (now - lastTick) / 1000));
         lastTick = now;
 
@@ -99,20 +153,27 @@ export const init = (config = {}) => {
 
     document.addEventListener('visibilitychange', () => {
         const now = Date.now();
-        const deltaSeconds = Math.min(120, Math.max(0, (now - lastTick) / 1000));
-        lastTick = now;
-        accumulatedSeconds += deltaSeconds;
-
-        if (document.visibilityState === 'hidden' || accumulatedSeconds >= heartbeatInterval) {
+        if (isTabHidden()) {
+            if (!isOnBreak() && !isIdle(now)) {
+                const deltaSeconds = Math.min(120, Math.max(0, (now - lastTick) / 1000));
+                accumulatedSeconds += deltaSeconds;
+            }
+            lastTick = now;
             flush();
+        } else {
+            // Returning to tab: discard any time spent while tab was hidden.
+            lastTick = now;
+            lastActivity = now;
         }
     });
 
     window.addEventListener('pagehide', () => {
         const now = Date.now();
-        const deltaSeconds = Math.min(120, Math.max(0, (now - lastTick) / 1000));
+        if (shouldTrack(now)) {
+            const deltaSeconds = Math.min(120, Math.max(0, (now - lastTick) / 1000));
+            accumulatedSeconds += deltaSeconds;
+        }
         lastTick = now;
-        accumulatedSeconds += deltaSeconds;
         flush();
     });
 };

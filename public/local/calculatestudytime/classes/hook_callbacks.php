@@ -50,6 +50,7 @@ class hook_callbacks {
 
             $PAGE->requires->js_call_amd('local_calculatestudytime/tracker', 'init', [[
                 'heartbeatInterval' => 30,
+                'idleTimeoutSeconds' => 60,
                 'courseid' => $courseid,
             ]]);
             return;
