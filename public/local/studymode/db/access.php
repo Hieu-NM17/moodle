@@ -37,4 +37,12 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+
+    // Allows a user in Study Mode to access their personal self-study Question Bank & Quiz space.
+    // Granted exclusively via the Study Mode role (local_studymode) by default.
+    'local/studymode:usespace' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [],
+    ],
 ];

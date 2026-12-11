@@ -1,0 +1,140 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_studymode/space
+
+    Personal Study Space dashboard for managing the learner's own Question Bank and self-study Quizzes.
+}}
+<div class="local-studymode-space">
+    {{#studymodeinactive}}
+        <div class="card border-warning mb-3">
+            <div class="card-body">
+                <h3 class="h5 card-title">{{#str}} spacerequiresstudymode, local_studymode {{/str}}</h3>
+                <p class="card-text text-muted">{{#str}} spacerequiresstudymodedesc, local_studymode {{/str}}</p>
+                {{#cantoggle}}
+                    <form method="post" action="{{toggleurl}}" class="d-inline">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <input type="hidden" name="returnurl" value="{{returnurl}}">
+                        <input type="hidden" name="enable" value="1">
+                        <button type="submit" class="btn btn-primary">
+                            {{#str}} spaceenablebutton, local_studymode {{/str}}
+                        </button>
+                    </form>
+                {{/cantoggle}}
+            </div>
+        </div>
+    {{/studymodeinactive}}
+
+    {{^studymodeinactive}}
+        <p class="text-muted mb-4">{{#str}} spaceintro, local_studymode {{/str}}</p>
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-5">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h3 class="h5 card-title mb-0">{{#str}} spaceqbankheading, local_studymode {{/str}}</h3>
+                            <span class="badge bg-primary text-white rounded-pill">
+                                {{#str}} spacequestioncount, local_studymode, {{questioncount}} {{/str}}
+                            </span>
+                        </div>
+                        <p class="card-text text-muted small mb-3">
+                            {{#str}} spaceqbankdesc, local_studymode {{/str}}
+                        </p>
+
+                        {{#hasmultiplebanks}}
+                            <div class="list-group list-group-flush mb-3">
+                                {{#qbanks}}
+                                    <a href="{{url}}" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+                                        <span>{{name}}</span>
+                                        <span class="small text-primary">{{#str}} spaceopenbank, local_studymode {{/str}}</span>
+                                    </a>
+                                {{/qbanks}}
+                            </div>
+                        {{/hasmultiplebanks}}
+
+                        <div class="mt-auto d-flex flex-wrap gap-2">
+                            <a href="{{defaultqbankurl}}" class="btn btn-primary">
+                                {{#str}} spaceopenqbank, local_studymode {{/str}}
+                            </a>
+                            <a href="{{managebanksurl}}" class="btn btn-outline-secondary">
+                                {{#str}} spacemanagebanks, local_studymode {{/str}}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-7">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <h3 class="h5 card-title mb-0">
+                                {{#str}} spacequizzesheading, local_studymode {{/str}}
+                                <span class="badge bg-secondary text-white rounded-pill ms-1">{{quizcount}}</span>
+                            </h3>
+                            <a href="{{createquizurl}}" class="btn btn-success btn-sm">
+                                + {{#str}} spacecreatequiz, local_studymode {{/str}}
+                            </a>
+                        </div>
+                        <p class="card-text text-muted small mb-3">
+                            {{#str}} spacequizzesdesc, local_studymode {{/str}}
+                        </p>
+
+                        {{#hasquizzes}}
+                            <div class="list-group mb-3">
+                                {{#quizzes}}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <div>
+                                            <a href="{{viewurl}}" class="fw-semibold text-decoration-none">{{name}}</a>
+                                            <div class="small text-muted">
+                                                {{#str}} spacequestioncount, local_studymode, {{questioncount}} {{/str}}
+                                            </div>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <a href="{{viewurl}}" class="btn btn-sm btn-primary">
+                                                {{#str}} spaceattemptquiz, local_studymode {{/str}}
+                                            </a>
+                                            <a href="{{editquestionsurl}}" class="btn btn-sm btn-outline-primary">
+                                                {{#str}} spaceeditquestions, local_studymode {{/str}}
+                                            </a>
+                                            <a href="{{settingsurl}}" class="btn btn-sm btn-outline-secondary">
+                                                {{#str}} spacequizsettings, local_studymode {{/str}}
+                                            </a>
+                                        </div>
+                                    </div>
+                                {{/quizzes}}
+                            </div>
+                        {{/hasquizzes}}
+
+                        {{^hasquizzes}}
+                            <div class="alert alert-info mb-3" role="status">
+                                {{#str}} spacenoquizzes, local_studymode {{/str}}
+                            </div>
+                        {{/hasquizzes}}
+
+                        <div class="mt-auto text-end">
+                            <a href="{{courseurl}}" class="small text-muted">
+                                {{#str}} spaceopencourse, local_studymode {{/str}}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {{/studymodeinactive}}
+</div>
